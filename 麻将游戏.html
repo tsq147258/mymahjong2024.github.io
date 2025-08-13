@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>好友癞子麻将 - 四人组队</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    
+    <!-- 配置Tailwind自定义颜色 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#D4AF37', // 金色作为主色调
+                        secondary: '#8B4513', // 棕色作为辅助色
+                        accent: '#E63946', // 红色用于强调和癞子标识
+                        background: '#F5F5DC', // 米白色背景
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .text-shadow {
+                text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+            }
+            .card-shadow {
+                box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            }
+            .player-shadow {
+                box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            }
+            .tile-highlight {
+                animation: pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+            }
+            @keyframes pulse {
+                0%, 100% {
+                    opacity: 1;
+                    transform: scale(1);
+                }
+                50% {
+                    opacity: 0.8;
+                    transform: scale(1.05);
+                }
+            }
+        }
+    </style>
+</head>
+<body class="bg-background min-h-screen flex flex-col items-center justify-start pt-6 px-4 pb-12">
+    <!-- 页面容器 -->
+    <div class="w-full max-w-md bg-white rounded-2xl p-5 md:p-6 card-shadow border-2 border-primary relative overflow-hidden">
+        <!-- 装饰元素 -->
+        <div class="absolute -top-6 -right-6 w-20 h-20 bg-primary/20 rounded-full"></div>
+        <div class="absolute -bottom-8 -left-8 w-24 h-24 bg-primary/20 rounded-full"></div>
+        
+        <!-- 标题区域 -->
+        <div class="text-center mb-4 relative z-10">
+            <div class="inline-block bg-accent text-white text-xs px-2 py-1 rounded-full mb-2">
+                癞子玩法
+            </div>
+            <h1 class="text-[clamp(1.6rem,5vw,2.2rem)] font-bold text-secondary text-shadow">好友癞子麻将</h1>
+            <p class="text-gray-600 mt-1">四人组队 · 实时计分</p>
+        </div>
+        
+        <!-- 麻将图片 -->
+        <div class="w-full h-40 md:h-48 mb-5 rounded-xl overflow-hidden">
+            <img src="https://picsum.photos/id/1070/600/400" alt="癞子麻将游戏图片" class="w-full h-full object-cover transform hover:scale-105 transition-transform duration-700">
+        </div>
+        
+        <!-- 游戏状态和倒计时区域 -->
+        <div class="bg-primary/10 rounded-xl p-4 mb-5 border border-primary/30">
+            <div class="flex justify-between items-center mb-2">
+                <p class="text-gray-700 font-medium">游戏状态</p>
+                <span id="gameStatus" class="bg-green-100 text-green-800 text-xs px-2 py-1 rounded-full">
+                    未开始
+                </span>
+            </div>
+            
+            <div id="preGameInfo" class="text-center text-gray-600 text-sm mb-2">
+                等待所有玩家准备...
+            </div>
+            
+            <div id="countdownContainer" class="hidden">
+                <p class="text-center text-gray-700 mb-2">游戏结束后链接将在以下时间后失效</p>
+                <div id="countdown" class="flex justify-center gap-2 text-lg md:text-xl font-bold text-secondary">
+                    <span class="bg-white px-3 py-2 rounded-lg border border-primary/30" id="minutes">20</span>
+                    <span class="flex items-center">:</span>
+                    <span class="bg-white px-3 py-2 rounded-lg border border-primary/30" id="seconds">00</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 玩家列表 -->
+        <div class="mb-5">
+            <h3 class="text-gray-700 font-semibold mb-3 flex items-center gap-2">
+                <i class="fa fa-users text-primary"></i>
+                玩家列表 (4人)
+            </h3>
+            
+            <div class="space-y-2">
+                <!-- 玩家1 (自己) -->
+                <div class="flex justify-between items-center bg-gray-50 p-3 rounded-lg player-shadow">
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 bg-primary/20 rounded-full flex items-center justify-center text-primary font-bold">
+                            我
+                        </div>
+                        <span class="text-gray-800">你 (房主)</span>
+                    </div>
+                    <span class="bg-primary/10 text-primary text-xs px-2 py-1 rounded-full">
+                        已准备
+                    </span>
+                </div>
+                
+                <!-- 玩家2 -->
+                <div class="flex justify-between items-center bg-gray-50 p-3 rounded-lg player-shadow">
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center text-gray-600 font-bold">
+                            2
+                        </div>
+                        <span class="text-gray-800">好友A</span>
+                    </div>
+                    <span class="bg-gray-200 text-gray-600 text-xs px-2 py-1 rounded-full">
+                        未准备
+                    </span>
+                </div>
+                
+                <!-- 玩家3 -->
+                <div class="flex justify-between items-center bg-gray-50 p-3 rounded-lg player-shadow">
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center text-gray-600 font-bold">
+                            3
+                        </div>
+                        <span class="text-gray-800">好友B</span>
+                    </div>
+                    <span class="bg-gray-200 text-gray-600 text-xs px-2 py-1 rounded-full">
+                        未准备
+                    </span>
+                </div>
+                
+                <!-- 玩家4 -->
+                <div class="flex justify-between items-center bg-gray-50 p-3 rounded-lg player-shadow">
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center text-gray-600 font-bold">
+                            4
+                        </div>
+                        <span class="text-gray-800">等待加入</span>
+                    </div>
+                    <span class="bg-gray-200 text-gray-600 text-xs px-2 py-1 rounded-full">
+                        邀请
+                    </span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 计分板 -->
+        <div class="bg-gray-50 rounded-xl p-4 mb-5 border border-gray-200">
+            <h3 class="text-gray-700 font-semibold mb-3 flex items-center gap-2">
+                <i class="fa fa-calculator text-primary"></i>
+                实时计分板
+            </h3>
+            
+            <div class="grid grid-cols-2 gap-2 text-sm">
+                <div class="flex justify-between">
+                    <span class="text-gray-600">你</span>
+                    <span class="font-bold text-secondary">0</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-600">好友A</span>
+                    <span class="font-bold text-secondary">0</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-600">好友B</span>
+                    <span class="font-bold text-secondary">0</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-600">玩家4</span>
+                    <span class="font-bold text-secondary">0</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 游戏控制按钮 -->
+        <div class="flex gap-3 mb-5">
+            <button id="readyBtn" class="flex-1 bg-primary hover:bg-primary/90 text-white font-bold py-3 px-4 rounded-xl transition-all duration-300">
+                准备
+            </button>
+            <button id="startGameBtn" class="flex-1 bg-secondary hover:bg-secondary/90 text-white font-bold py-3 px-4 rounded-xl transition-all duration-300" disabled>
+                开始游戏
+            </button>
+        </div>
+        
+        <!-- 分享提示 -->
+        <div class="bg-gray-50 rounded-xl p-4 border border-gray-200">
+            <h3 class="text-gray-700 font-semibold mb-2 flex items-center gap-2">
+                <i class="fa fa-share-alt text-primary"></i>
+                邀请好友加入
+            </h3>
+            <p class="text-gray-600 text-sm mb-3">点击右上角 <i class="fa fa-ellipsis-h"></i> 分享给微信好友</p>
+            
+            <div class="flex justify-center">
+                <div class="w-32 h-32 bg-gray-100 rounded-lg flex items-center justify-center border border-gray-200">
+                    <i class="fa fa-qrcode text-5xl text-gray-400"></i>
+                    <!-- 实际应用中这里会显示房间二维码 -->
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 游戏结束提示 -->
+    <div id="gameOverModal" class="fixed inset-0 bg-black/70 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-2xl p-6 max-w-md w-full mx-4">
+            <h2 class="text-2xl font-bold text-secondary text-center mb-4">游戏结束</h2>
+            
+            <div class="mb-5 border-t border-b border-gray-100 py-4">
+                <p class="text-center text-gray-600 mb-3">最终得分</p>
+                <div class="space-y-2 text-sm">
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">你</span>
+                        <span class="font-bold text-secondary">+250</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">好友A</span>
+                        <span class="font-bold text-secondary">-100</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">好友B</span>
+                        <span class="font-bold text-secondary">-50</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">玩家4</span>
+                        <span class="font-bold text-secondary">-100</span>
+                    </div>
+                </div>
+            </div>
+            
+            <p class="text-center text-gray-500 text-sm mb-5">
+                链接将在20分钟后失效
+            </p>
+            
+            <button id="closeGameOverBtn" class="w-full bg-primary hover:bg-primary/90 text-white font-bold py-3 px-6 rounded-xl transition-all duration-300">
+                确认
+            </button>
+        </div>
+    </div>
+    
+    <!-- 失效提示模态框 -->
+    <div id="expiredModal" class="fixed inset-0 bg-black/70 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-2xl p-6 max-w-md w-full mx-4 text-center">
+            <div class="text-red-500 text-5xl mb-4">
+                <i class="fa fa-exclamation-circle"></i>
+            </div>
+            <h2 class="text-2xl font-bold text-gray-800 mb-2">链接已失效</h2>
+            <p class="text-gray-600 mb-6">该游戏链接已超过有效期</p>
+            <button id="closeExpiredBtn" class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-medium py-2 px-6 rounded-lg transition-colors">
+                知道了
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // 游戏状态变量
+        let gameState = {
+            isReady: false,
+            isPlaying: false,
+            isOver: false,
+            expirationTime: null,
+            countdownInterval: null,
+            playersReady: 1 // 自己默认已准备
+        };
+        
+        // DOM元素
+        const readyBtn = document.getElementById('readyBtn');
+        const startGameBtn = document.getElementById('startGameBtn');
+        const gameStatus = document.getElementById('gameStatus');
+        const preGameInfo = document.getElementById('preGameInfo');
+        const countdownContainer = document.getElementById('countdownContainer');
+        const minutesElement = document.getElementById('minutes');
+        const secondsElement = document.getElementById('seconds');
+        const gameOverModal = document.getElementById('gameOverModal');
+        const closeGameOverBtn = document.getElementById('closeGameOverBtn');
+        const expiredModal = document.getElementById('expiredModal');
+        const closeExpiredBtn = document.getElementById('closeExpiredBtn');
+        
+        // 准备按钮点击事件
+        readyBtn.addEventListener('click', () => {
+            if (!gameState.isPlaying && !gameState.isOver) {
+                gameState.isReady = !gameState.isReady;
+                updateReadyStatus();
+                
+                // 模拟其他玩家准备状态变化
+                if (gameState.playersReady < 4) {
+                    setTimeout(() => {
+                        gameState.playersReady++;
+                        updateStartButtonStatus();
+                    }, 2000);
+                }
+            }
+        });
+        
+        // 开始游戏按钮点击事件
+        startGameBtn.addEventListener('click', () => {
+            startGame();
+        });
+        
+        // 关闭游戏结束模态框
+        closeGameOverBtn.addEventListener('click', () => {
+            gameOverModal.classList.add('hidden');
+            startPostGameCountdown();
+        });
+        
+        // 关闭失效提示模态框
+        closeExpiredBtn.addEventListener('click', () => {
+            expiredModal.classList.add('hidden');
+        });
+        
+        // 更新准备状态
+        function updateReadyStatus() {
+            if (gameState.isReady) {
+                readyBtn.textContent = '取消准备';
+                readyBtn.classList.remove('bg-primary', 'hover:bg-primary/90');
+                readyBtn.classList.add('bg-gray-400', 'hover:bg-gray-500');
+            } else {
+                readyBtn.textContent = '准备';
+                readyBtn.classList.remove('bg-gray-400', 'hover:bg-gray-500');
+                readyBtn.classList.add('bg-primary', 'hover:bg-primary/90');
+            }
+            
+            updateStartButtonStatus();
+        }
+        
+        // 更新开始按钮状态
+        function updateStartButtonStatus() {
+            if (gameState.playersReady >= 4 && gameState.isReady) {
+                startGameBtn.disabled = false;
+                startGameBtn.classList.add('hover:scale-[1.02]', 'active:scale-[0.98]');
+            } else {
+                startGameBtn.disabled = true;
+                startGameBtn.classList.remove('hover:scale-[1.02]', 'active:scale-[0.98]');
+                preGameInfo.textContent = `等待所有玩家准备... (${gameState.playersReady}/4)`;
+            }
+        }
+        
+        // 开始游戏
+        function startGame() {
+            gameState.isPlaying = true;
+            gameStatus.textContent = '进行中';
+            gameStatus.classList.remove('bg-green-100', 'text-green-800');
+            gameStatus.classList.add('bg-blue-100', 'text-blue-800');
+            preGameInfo.textContent = '游戏进行中...';
+            readyBtn.disabled = true;
+            readyBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            startGameBtn.disabled = true;
+            
+            // 模拟游戏时长 (实际游戏中会根据真实游戏进程)
+            setTimeout(() => {
+                endGame();
+            }, 30000); // 30秒后结束游戏，实际应用中会更长
+        }
+        
+        // 结束游戏
+        function endGame() {
+            gameState.isPlaying = false;
+            gameState.isOver = true;
+            gameStatus.textContent = '已结束';
+            gameStatus.classList.remove('bg-blue-100', 'text-blue-800');
+            gameStatus.classList.add('bg-gray-100', 'text-gray-800');
+            preGameInfo.textContent = '游戏已结束，查看结果';
+            
+            // 显示游戏结束模态框
+            gameOverModal.classList.remove('hidden');
+        }
+        
+        // 开始游戏结束后的倒计时
+        function startPostGameCountdown() {
+            // 设置20分钟后失效
+            gameState.expirationTime = new Date().getTime() + 20 * 60 * 1000;
+            countdownContainer.classList.remove('hidden');
+            
+            // 初始化倒计时
+            updateCountdown();
+            gameState.countdownInterval = setInterval(updateCountdown, 1000);
+        }
+        
+        // 更新倒计时
+        function updateCountdown() {
+            const now = new Date().getTime();
+            const distance = gameState.expirationTime - now;
+            
+            // 计算剩余时间
+            const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+            const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+            
+            // 显示倒计时
+            minutesElement.innerText = String(minutes).padStart(2, '0');
+            secondsElement.innerText = String(seconds).padStart(2, '0');
+            
+            // 当倒计时结束
+            if (distance < 0) {
+                clearInterval(gameState.countdownInterval);
+                showExpiredModal();
+            }
+        }
+        
+        // 显示链接失效模态框
+        function showExpiredModal() {
+            expiredModal.classList.remove('hidden');
+            readyBtn.disabled = true;
+            startGameBtn.disabled = true;
+        }
+        
+        // 微信JSSDK分享配置
+        function setupWechatShare() {
+            // 实际应用中需要引入微信JSSDK并配置
+            // 以下为示例代码结构
+            console.log('微信分享配置完成');
+            /*
+            wx.config({
+                debug: false,
+                appId: '你的appId',
+                timestamp: '',
+                nonceStr: '',
+                signature: '',
+                jsApiList: ['onMenuShareAppMessage', 'onMenuShareTimeline']
+            });
+            
+            wx.ready(function() {
+                // 分享给朋友
+                wx.onMenuShareAppMessage({
+                    title: '好友癞子麻将',
+                    desc: '快来加入我们的麻将局，四人组队，实时计分',
+                    link: window.location.href,
+                    imgUrl: '分享图片URL',
+                    success: function() {
+                        console.log('分享成功');
+                    }
+                });
+                
+                // 分享到朋友圈
+                wx.onMenuShareTimeline({
+                    title: '好友癞子麻将',
+                    link: window.location.href,
+                    imgUrl: '分享图片URL',
+                    success: function() {
+                        console.log('分享到朋友圈成功');
+                    }
+                });
+            });
+            */
+        }
+        
+        // 页面加载完成后配置分享
+        window.addEventListener('load', setupWechatShare);
+    </script>
+</body>
+</html>
